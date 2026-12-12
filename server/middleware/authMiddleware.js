@@ -19,6 +19,16 @@ function authMiddleware(req, res, next) {
   }
 }
 
+const crypto = require('crypto');
+
+function timingSafeEqualStr(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 /**
  * CSRF validation for state-changing requests (POST, PATCH, DELETE).
  * Safe methods (GET/HEAD/OPTIONS) are exempt; they remain read-only/idempotent.
@@ -32,7 +42,7 @@ function csrfMiddleware(req, res, next) {
   }
   const cookieToken = req.cookies && req.cookies.csrfToken;
   const headerToken = req.headers['x-csrf-token'];
-  if (!cookieToken || !headerToken || cookieToken !== headerToken) {
+  if (!cookieToken || !timingSafeEqualStr(cookieToken, headerToken)) {
     return res.status(403).json({ error: 'CSRF token missing or invalid', statusCode: 403 });
   }
   next();
