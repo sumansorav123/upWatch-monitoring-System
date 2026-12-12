@@ -33,4 +33,15 @@ const monitorHistorySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Indexes (beginner, minimal):
+// - Per-website history newest-first (detail page, uptime calc)
+// - Per-user queries (dashboard stats/notifications)
+// - 30-day TTL retention: expireAfterSeconds = 30 * 24 * 60 * 60 = 2592000.
+//   MongoDB's TTL monitor deletes expired docs automatically (~every 60 s),
+//   bounding storage regardless of website count. checkedAt is set once at
+//   insert and never updated, so expiry is predictable. 24 h stats unaffected.
+monitorHistorySchema.index({ websiteId: 1, checkedAt: -1 });
+monitorHistorySchema.index({ userId: 1, checkedAt: -1 });
+monitorHistorySchema.index({ checkedAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 });
+
 module.exports = mongoose.model('MonitorHistory', monitorHistorySchema);
