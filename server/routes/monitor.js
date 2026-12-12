@@ -1,10 +1,17 @@
 const express = require('express');
 const router = express.Router();
+const monitorController = require('../controllers/monitorController');
 
-// TODO Phase 5/6: stats, notifications, history endpoints
+// All routes are behind authMiddleware in server.js (cookie auth).
+// Safe GETs — CSRF not required.
 
-router.get('/stats', (_req, res) => {
-  res.status(501).json({ error: 'Not implemented yet (Phase 6)', statusCode: 501 });
-});
+// GET /api/monitor/stats — uptime % + avg response time per website (24 h)
+router.get('/stats', monitorController.stats);
+
+// GET /api/monitor/notifications — recent outage/recovery events (status-change only)
+router.get('/notifications', monitorController.notifications);
+
+// GET /api/monitor/history/:websiteId — history points for one website (owner only)
+router.get('/history/:websiteId', monitorController.history);
 
 module.exports = router;

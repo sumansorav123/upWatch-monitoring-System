@@ -5,8 +5,10 @@
  * Runs against an in-memory MongoDB.
  */
 const mongoose = require('mongoose');
+const request = require('supertest');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 
+let app;
 let mongoServer;
 let Website;
 let MonitorHistory;
@@ -15,12 +17,15 @@ let decideTransition;
 let checkAndRecord;
 
 beforeAll(async () => {
+  process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
+  process.env.CSRF_SECRET = process.env.CSRF_SECRET || 'test-csrf';
   mongoServer = await MongoMemoryServer.create();
   await mongoose.connect(mongoServer.getUri());
   Website = require('../models/Website');
   MonitorHistory = require('../models/MonitorHistory');
   Incident = require('../models/Incident');
   ({ decideTransition, checkAndRecord } = require('../utils/monitorJob'));
+  app = require('../server');
 });
 
 afterAll(async () => {
@@ -123,4 +128,80 @@ describe('checkAndRecord integration (real HTTP to example.com)', () => {
     },
     30000
   );
+});
+
+describe('incident lifecycle + notifications (status change only)', () => {
+  let userId;
+  let websiteId;
+
+  beforeAll(async () => {
+    // Seed a real user + website owned by them, and drive two failures
+    // against an unresolvable host through checkAndRecord (no fake data —
+    // real checks, real DNS failure).
+    const User = require('../models/User');
+    const u = await User.create({ username: 'owner1', email: 'owner1@example.com', password: 'hash' });
+    userId = u._id;
+    const w = await Website.create({
+      userId,
+      name: 'BadSite',
+      url: 'https://this-host-does-not-exist-67890.example/',
+      isActive: true,
+      lastStatus: 'up',
+      consecutiveFailures: 0,
+    });
+    websiteId = w._id;
+    await checkAndRecord(w); // failure #1 — no incident
+    const after1 = await Website.findById(w._id);
+    await checkAndRecord(after1); // failure #2 — incident opens
+  }, 60000);
+
+  test('exactly one incident opened after 2 consecutive failures', async () => {
+    const incidents = await Incident.find({ websiteId });
+    expect(incidents.length).toBe(1);
+    expect(incidents[0].status).toBe('open');
+    expect(incidents[0].resolvedAt).toBeNull();
+  });
+
+  test('third consecutive failure does not open a duplicate incident', async () => {
+    const w = await Website.findById(websiteId);
+    await checkAndRecord(w); // failure #3
+    const incidents = await Incident.find({ websiteId });
+    expect(incidents.length).toBe(1);
+  }, 30000);
+
+  test('stats endpoint reports uptime 0% and down status for the site', async () => {
+    // Log in as owner1 via JWT cookie minted directly (seeded user has no real password)
+    const jwt = require('jsonwebtoken');
+    const token = jwt.sign({ userId: userId.toString() }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    const res = await request(app)
+      .get('/api/monitor/stats')
+      .set('Cookie', `token=${token}`)
+      .expect(200);
+    const site = res.body.stats.find((s) => s.name === 'BadSite');
+    expect(site).toBeDefined();
+    expect(site.lastStatus).toBe('down');
+    expect(site.uptimePercentage24h).toBe(0);
+    expect(site.openIncident).not.toBeNull();
+  });
+
+  test('notifications endpoint lists the outage exactly once', async () => {
+    const jwt = require('jsonwebtoken');
+    const token = jwt.sign({ userId: userId.toString() }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    const res = await request(app)
+      .get('/api/monitor/notifications')
+      .set('Cookie', `token=${token}`)
+      .expect(200);
+    const outages = res.body.notifications.filter((n) => n.type === 'outage' && n.websiteId === websiteId.toString());
+    expect(outages.length).toBe(1);
+  });
+
+  test('other user sees none of these notifications/stats (isolation)', async () => {
+    const jwt = require('jsonwebtoken');
+    const otherId = new mongoose.Types.ObjectId();
+    const token = jwt.sign({ userId: otherId.toString() }, process.env.JWT_SECRET, { expiresIn: '7d' });
+    const notif = await request(app).get('/api/monitor/notifications').set('Cookie', `token=${token}`).expect(200);
+    expect(notif.body.notifications.length).toBe(0);
+    const stats = await request(app).get('/api/monitor/stats').set('Cookie', `token=${token}`).expect(200);
+    expect(stats.body.stats.length).toBe(0);
+  });
 });
