@@ -38,4 +38,7 @@ const websiteSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// Owner-scoped list/stats queries — every dashboard read filters by userId.
+websiteSchema.index({ userId: 1 });
+
 module.exports = mongoose.model('Website', websiteSchema);

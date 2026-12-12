@@ -29,4 +29,7 @@ const incidentSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+// One-open-incident lookup + per-website incident history.
+incidentSchema.index({ websiteId: 1, status: 1 });
+
 module.exports = mongoose.model('Incident', incidentSchema);
