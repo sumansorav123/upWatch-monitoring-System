@@ -29,6 +29,18 @@ npm install
 npm run dev              # http://localhost:5173 — proxies /api to the backend (same-site cookies)
 ```
 
+### Production (single origin)
+
+```powershell
+cd client
+npm run build            # produces client/dist
+cd ..\server
+$env:NODE_ENV='production'
+npm start                # Express serves the SPA + API on http://localhost:5000
+```
+
+Run **exactly one** server instance: the 60-second scheduler lives in-process, so two instances would double-check every site and race incident creation.
+
 ### Tests
 
 ```powershell
@@ -42,7 +54,9 @@ npm run build            # production build check
 
 - **Auth:** register/login sets a JWT in an HttpOnly cookie plus a CSRF token; POST/PATCH/DELETE require the `X-CSRF-Token` header. Safe GETs need the cookie only.
 - **Monitoring:** a 60-second scheduler checks active websites with bounded concurrency (max 5 in flight, no overlapping ticks). Each check is pinned to a validated public IP (no DNS-rebinding window), times out after 10 s, and caps responses at 1 MB.
+- **HTTP semantics:** 2xx and 3xx = up (redirects are never followed — a 3xx just proves the origin answered). 4xx and 5xx = failed check, counted toward the two-failure rule, with the HTTP status code stored and shown in the detail table. DNS/connection/timeout failures store a null code plus the error message.
 - **Status changes:** 1 failure → still up (counter increments). 2 consecutive failures → down + incident opened. First success after down → recovered + incident resolved. No change → no incident, no notification.
+- **Auth throttling:** login/register are capped at 10 attempts per 15 minutes per IP (in-memory; resets on restart, correct for the single-instance deployment).
 - **Stats:** uptime % and average response time are computed from `MonitorHistory` over the last 24 h.
 - **Deployment cookies:** prefer same-site (Express serves the built frontend): dev uses the Vite `/api` proxy; production same-site uses `Secure` + `SameSite=Strict` with no CORS needed. Cross-site mode (`COOKIE_MODE=cross_site`) uses `SameSite=None; Secure` with a credentialed CORS allowlist.
 
