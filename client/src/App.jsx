@@ -9,6 +9,8 @@ import Dashboard from './pages/Dashboard.jsx';
 import AddWebsite from './pages/AddWebsite.jsx';
 import EditWebsite from './pages/EditWebsite.jsx';
 import WebsiteDetail from './pages/WebsiteDetail.jsx';
+import Profile from './pages/Profile.jsx';
+import Incidents from './pages/Incidents.jsx';
 
 export default function App() {
   return (
@@ -31,6 +33,22 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <AddWebsite />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <Profile />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/incidents"
+            element={
+              <ProtectedRoute>
+                <Incidents />
               </ProtectedRoute>
             }
           />

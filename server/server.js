@@ -2,6 +2,8 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
+const path = require('path');
+const fs = require('fs');
 
 const { connectDB } = require('./config/db');
 const { authMiddleware, csrfMiddleware } = require('./middleware/authMiddleware');
@@ -38,6 +40,22 @@ app.get('/health', (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/websites', authMiddleware, websiteRoutes);
 app.use('/api/monitor', authMiddleware, monitorRoutes);
+
+// Single-origin production hosting (decision 7): when the client has been
+// built (client/dist exists), Express serves the SPA on the same origin as
+// the API, so cookies are same-site and no CORS dance is needed. In dev the
+// Vite proxy handles /api instead and this block is skipped.
+const clientDist = path.join(__dirname, '..', 'client', 'dist');
+const hasClientBuild = fs.existsSync(path.join(clientDist, 'index.html'));
+if (hasClientBuild) {
+  app.use(express.static(clientDist));
+  // SPA fallback: non-API, non-health routes serve the app shell
+  // (client-side routing takes over from /). API 404s stay JSON above.
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path === '/health') return next();
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
+}
 
 // 404
 app.use((_req, res) => {
