@@ -17,6 +17,10 @@ const monitorHistorySchema = new mongoose.Schema(
       enum: ['up', 'down'],
       required: true,
     },
+    httpStatusCode: {
+      type: Number,
+      default: null,
+    },
     responseTime: {
       type: Number,
       default: null,

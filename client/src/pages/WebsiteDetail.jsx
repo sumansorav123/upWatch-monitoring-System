@@ -77,6 +77,7 @@ export default function WebsiteDetail() {
             <tr>
               <th style={{ textAlign: 'left', borderBottom: '1px solid #ddd', padding: 6 }}>Checked at</th>
               <th style={{ textAlign: 'left', borderBottom: '1px solid #ddd', padding: 6 }}>Status</th>
+              <th style={{ textAlign: 'left', borderBottom: '1px solid #ddd', padding: 6 }}>HTTP</th>
               <th style={{ textAlign: 'left', borderBottom: '1px solid #ddd', padding: 6 }}>Response time</th>
               <th style={{ textAlign: 'left', borderBottom: '1px solid #ddd', padding: 6 }}>Error</th>
             </tr>
@@ -86,6 +87,7 @@ export default function WebsiteDetail() {
               <tr key={i}>
                 <td style={{ padding: 6, borderBottom: '1px solid #f3f4f6' }}>{formatDateTime(p.checkedAt)}</td>
                 <td style={{ padding: 6, borderBottom: '1px solid #f3f4f6', color: p.status === 'up' ? '#16a34a' : '#dc2626' }}>{p.status}</td>
+                <td style={{ padding: 6, borderBottom: '1px solid #f3f4f6' }}>{p.httpStatusCode ?? '—'}</td>
                 <td style={{ padding: 6, borderBottom: '1px solid #f3f4f6' }}>{formatMs(p.responseTime)}</td>
                 <td style={{ padding: 6, borderBottom: '1px solid #f3f4f6' }}>{p.error || ''}</td>
               </tr>
