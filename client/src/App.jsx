@@ -7,6 +7,7 @@ import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import AddWebsite from './pages/AddWebsite.jsx';
+import EditWebsite from './pages/EditWebsite.jsx';
 import WebsiteDetail from './pages/WebsiteDetail.jsx';
 
 export default function App() {
@@ -30,6 +31,14 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <AddWebsite />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/websites/:id/edit"
+            element={
+              <ProtectedRoute>
+                <EditWebsite />
               </ProtectedRoute>
             }
           />

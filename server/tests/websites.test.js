@@ -108,6 +108,57 @@ describe('websites', () => {
     await b.agent.patch(`/api/websites/${websiteId}`).set('X-CSRF-Token', b.csrfToken).send({ isActive: false }).expect(404);
   });
 
+  test('owner can PATCH url (SSRF-validated), toggle/rename regressions pass', async () => {
+    const created = await a.agent
+      .post('/api/websites')
+      .set('X-CSRF-Token', a.csrfToken)
+      .send({ name: 'ToEdit', url: 'https://example.com/' })
+      .expect(201);
+    const editId = created.body.website.id;
+
+    // URL change to another public URL — persisted
+    const changed = await a.agent
+      .patch(`/api/websites/${editId}`)
+      .set('X-CSRF-Token', a.csrfToken)
+      .send({ url: 'https://www.example.com/' })
+      .expect(200);
+    expect(changed.body.website.url).toBe('https://www.example.com/');
+
+    // Blocked URL change — SSRF rejects
+    await a.agent
+      .patch(`/api/websites/${editId}`)
+      .set('X-CSRF-Token', a.csrfToken)
+      .send({ url: 'http://169.254.169.254/latest/meta-data/' })
+      .expect(400);
+    await a.agent
+      .patch(`/api/websites/${editId}`)
+      .set('X-CSRF-Token', a.csrfToken)
+      .send({ url: 'http://localhost:5000/health' })
+      .expect(400);
+
+    // URL unchanged after rejected edits
+    const after = await a.agent.get(`/api/websites/${editId}`).expect(200);
+    expect(after.body.website.url).toBe('https://www.example.com/');
+
+    // Name/toggle-only PATCH still works (SSRF skipped when no url)
+    const toggled = await a.agent
+      .patch(`/api/websites/${editId}`)
+      .set('X-CSRF-Token', a.csrfToken)
+      .send({ isActive: false, name: 'ToEdit Renamed' })
+      .expect(200);
+    expect(toggled.body.website.isActive).toBe(false);
+    expect(toggled.body.website.name).toBe('ToEdit Renamed');
+
+    // Non-owner cannot change URL
+    await b.agent
+      .patch(`/api/websites/${editId}`)
+      .set('X-CSRF-Token', b.csrfToken)
+      .send({ url: 'https://example.org/' })
+      .expect(404);
+
+    await a.agent.delete(`/api/websites/${editId}`).set('X-CSRF-Token', a.csrfToken).expect(200);
+  });
+
   test('owner can toggle isActive and rename', async () => {
     const res = await a.agent
       .patch(`/api/websites/${websiteId}`)

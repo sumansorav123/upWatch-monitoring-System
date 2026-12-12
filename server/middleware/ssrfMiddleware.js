@@ -11,7 +11,10 @@ const { isAllowedUrl, resolveAndValidate } = require('../utils/ssrf');
 async function ssrfMiddleware(req, res, next) {
   const url = req.body && req.body.url;
   if (url === undefined) {
-    return next(new Object.assign(new Error('url is required'), { statusCode: 400 }));
+    // No URL in this request (e.g. name/toggle-only PATCH) — nothing to
+    // validate. The create route always sends one, so this skip only
+    // enables PATCHes that don't change the URL.
+    return next();
   }
   if (!isAllowedUrl(url)) {
     return res.status(400).json({ error: 'Invalid or blocked URL', statusCode: 400 });

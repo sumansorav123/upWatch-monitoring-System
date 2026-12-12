@@ -64,6 +64,7 @@ export default function WebsiteDetail() {
         <span>Avg response: <strong>{formatMs(avg)}</strong></span>
       </div>
       <div style={{ display: 'flex', gap: 8, marginTop: 16 }}>
+        <Link to={`/websites/${website.id}/edit`}><button type="button">Edit</button></Link>
         <button type="button" onClick={handleToggle}>{website.isActive ? 'Pause monitoring' : 'Resume monitoring'}</button>
         <button type="button" onClick={handleDelete}>Delete website</button>
       </div>

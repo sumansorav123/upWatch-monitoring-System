@@ -82,19 +82,27 @@ async function remove(req, res, next) {
   }
 }
 
-// PATCH /api/websites/:id — toggle isActive / rename (owner only)
+// PATCH /api/websites/:id — toggle isActive / rename / change URL (owner only).
+// SSRF middleware runs only when a url is present (it skips otherwise), so
+// URL changes get the same shape+DNS validation as creation.
 async function update(req, res, next) {
   try {
     const website = await Website.findOne({ _id: req.params.id, userId: req.user.userId });
     if (!website) {
       return res.status(404).json({ error: 'Website not found', statusCode: 404 });
     }
-    const { name, isActive } = req.body || {};
+    const { name, url, isActive } = req.body || {};
     if (name !== undefined) {
       if (!isNonEmptyString(name, 100)) {
         return res.status(400).json({ error: 'name must be 1–100 chars', statusCode: 400 });
       }
       website.name = name.trim();
+    }
+    if (url !== undefined) {
+      if (!isNonEmptyString(url, 1000)) {
+        return res.status(400).json({ error: 'url must be 1–1000 chars', statusCode: 400 });
+      }
+      website.url = url.trim();
     }
     if (isActive !== undefined) {
       if (typeof isActive !== 'boolean') {
