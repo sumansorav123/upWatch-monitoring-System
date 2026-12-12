@@ -1,11 +1,23 @@
 const express = require('express');
 const router = express.Router();
+const { csrfMiddleware } = require('../middleware/authMiddleware');
+const ssrfMiddleware = require('../middleware/ssrfMiddleware');
+const websiteController = require('../controllers/websiteController');
 
-// TODO Phase 3: GET/POST /api/websites, GET/DELETE/PATCH /api/websites/:id
-// (owner-scoped CRUD with SSRF validation on create)
+// GET /api/websites — list current user's websites (safe GET, cookie auth)
+router.get('/', websiteController.list);
 
-router.get('/', (_req, res) => {
-  res.status(501).json({ error: 'Not implemented yet (Phase 3)', statusCode: 501 });
-});
+// POST /api/websites — add a website (state-changing → CSRF + SSRF)
+// CSRF runs first (header check), then SSRF (shape + DNS validation).
+router.post('/', csrfMiddleware, ssrfMiddleware, websiteController.create);
+
+// GET /api/websites/:id — one website (owner only) + recent history (safe GET)
+router.get('/:id', websiteController.getOne);
+
+// DELETE /api/websites/:id — owner only (state-changing → CSRF)
+router.delete('/:id', csrfMiddleware, websiteController.remove);
+
+// PATCH /api/websites/:id — toggle isActive / rename (owner only, state-changing → CSRF)
+router.patch('/:id', csrfMiddleware, websiteController.update);
 
 module.exports = router;
