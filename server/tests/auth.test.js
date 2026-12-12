@@ -68,6 +68,53 @@ describe('auth', () => {
     await request(app).get('/api/auth/me').expect(401);
   });
 
+  test('PATCH /me updates username and password (minimal profile)', async () => {
+    const agent = request.agent(app);
+    await agent.post('/api/auth/register').send({ username: 'profiler', email: 'profiler@example.com', password: 'secret1' }).expect(201);
+    const login = await agent.post('/api/auth/login').send({ email: 'profiler@example.com', password: 'secret1' }).expect(200);
+    const csrfToken = login.body.csrfToken;
+
+    // Without CSRF → 403
+    await agent.patch('/api/auth/me').send({ username: 'profiler2' }).expect(403);
+
+    // Username change → reflected in /me
+    const changed = await agent
+      .patch('/api/auth/me')
+      .set('X-CSRF-Token', csrfToken)
+      .send({ username: 'profiler2' })
+      .expect(200);
+    expect(changed.body.user.username).toBe('profiler2');
+    const me = await agent.get('/api/auth/me').expect(200);
+    expect(me.body.user.username).toBe('profiler2');
+
+    // Duplicate username (taken by another account; use a fresh registration attempt guard)
+    await agent
+      .patch('/api/auth/me')
+      .set('X-CSRF-Token', csrfToken)
+      .send({ username: 'alice' })
+      .expect(400);
+
+    // Short password rejected
+    await agent
+      .patch('/api/auth/me')
+      .set('X-CSRF-Token', csrfToken)
+      .send({ password: 'short' })
+      .expect(400);
+
+    // Password change: old password fails, new one works
+    await agent
+      .patch('/api/auth/me')
+      .set('X-CSRF-Token', csrfToken)
+      .send({ password: 'new-secret-2' })
+      .expect(200);
+    await request(app).post('/api/auth/login').send({ email: 'profiler@example.com', password: 'secret1' }).expect(401);
+    await request(app).post('/api/auth/login').send({ email: 'profiler@example.com', password: 'new-secret-2' }).expect(200);
+  });
+
+  test('PATCH /me without auth → 401', async () => {
+    await request(app).patch('/api/auth/me').send({ username: 'nope' }).expect(401);
+  });
+
   test('logout requires CSRF and clears cookie', async () => {
     const agent = request.agent(app);
     const login = await agent
