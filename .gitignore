@@ -47,6 +47,21 @@ web_modules/
 # TypeScript cache
 *.tsbuildinfo
 
+# --- UpWatch ---
+# Environment (already covered by .env / .env.* above; belt and braces)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Client build output (Vite) — production is served by Express
+client/dist/
+dist/
+
+# Local MongoDB data
+data/db/
+
 # Optional npm cache directory
 .npm
 
