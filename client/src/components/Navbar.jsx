@@ -19,8 +19,10 @@ export default function Navbar() {
         <>
           <Link to="/">Dashboard</Link>
           <Link to="/websites/add">Add website</Link>
+          <Link to="/incidents">Incidents</Link>
           <span style={{ marginLeft: 'auto' }}>
-            <NotificationBadge /> {user.username} ({user.email})
+            <NotificationBadge />{' '}
+            <Link to="/profile">{user.username} ({user.email})</Link>
           </span>
           <button type="button" onClick={handleLogout}>Logout</button>
         </>

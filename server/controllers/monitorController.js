@@ -133,6 +133,7 @@ async function history(req, res, next) {
       websiteId: website._id.toString(),
       points: points.map((p) => ({
         status: p.status,
+        httpStatusCode: p.httpStatusCode ?? null,
         responseTime: p.responseTime,
         error: p.error,
         checkedAt: p.checkedAt,

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import api from '../api.js';
 import { useAuth } from '../context/AuthContext.jsx';
+import { AlertTriangle } from 'lucide-react';
 
 /**
  * Badge showing count of currently open (unresolved) outages.
@@ -35,14 +36,13 @@ export default function NotificationBadge() {
   }, [user]);
 
   if (!user || count === 0) return null;
+
   return (
     <span
       title={`${count} active outage(s)`}
-      style={{
-        background: '#dc2626', color: '#fff', borderRadius: 999,
-        padding: '1px 8px', fontSize: 12, marginRight: 8,
-      }}
+      className="inline-flex items-center gap-1.5 rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-700"
     >
+      <AlertTriangle className="h-3.5 w-3.5" />
       {count} down
     </span>
   );

@@ -106,4 +106,42 @@ async function me(req, res, next) {
   }
 }
 
-module.exports = { register, login, logout, me };
+/**
+ * PATCH /api/auth/me — minimal profile update (decision 6).
+ * Accepts { username?, password? }; email is immutable in the MVP.
+ * Mounted behind authMiddleware + csrfMiddleware.
+ */
+async function updateMe(req, res, next) {
+  try {
+    const user = await User.findById(req.user.userId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found', statusCode: 404 });
+    }
+    const { username, password } = req.body || {};
+    if (username === undefined && password === undefined) {
+      return res.status(400).json({ error: 'Provide username and/or password to update', statusCode: 400 });
+    }
+    if (username !== undefined) {
+      if (!isNonEmptyString(username, 50) || username.trim().length < 3) {
+        return res.status(400).json({ error: 'username must be 3–50 chars', statusCode: 400 });
+      }
+      const clash = await User.findOne({ username: username.trim(), _id: { $ne: user._id } });
+      if (clash) {
+        return res.status(400).json({ error: 'Username already in use', statusCode: 400 });
+      }
+      user.username = username.trim();
+    }
+    if (password !== undefined) {
+      if (typeof password !== 'string' || password.length < 6) {
+        return res.status(400).json({ error: 'password must be at least 6 chars', statusCode: 400 });
+      }
+      user.password = await bcrypt.hash(password, 10);
+    }
+    await user.save();
+    res.json({ user: publicUser(user) });
+  } catch (err) {
+    next(err);
+  }
+}
+
+module.exports = { register, login, logout, me, updateMe };

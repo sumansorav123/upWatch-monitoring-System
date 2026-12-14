@@ -60,7 +60,8 @@ async function checkAndRecord(website) {
     websiteId: website._id,
     userId: website.userId,
     status: result.ok ? 'up' : 'down',
-    responseTime: result.ok ? result.responseTime : null,
+    httpStatusCode: result.httpStatusCode ?? null,
+    responseTime: typeof result.responseTime === 'number' ? result.responseTime : null,
     error: result.ok ? null : result.error,
     checkedAt: new Date(),
   });

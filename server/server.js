@@ -2,8 +2,11 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const cookieParser = require('cookie-parser');
+const path = require('path');
+const fs = require('fs');
 
 const { connectDB } = require('./config/db');
+const { parseTrustProxy } = require('./config/trustProxy');
 const { authMiddleware, csrfMiddleware } = require('./middleware/authMiddleware');
 const ssrfMiddleware = require('./middleware/ssrfMiddleware');
 const authRoutes = require('./routes/auth');
@@ -14,8 +17,8 @@ const { startMonitorScheduler } = require('./utils/monitorJob');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Trust proxy when behind a load balancer (platform hosting). Not used in local dev.
-app.set('trust proxy', process.env.NODE_ENV === 'production' ? true : false);
+// Only trust the explicitly configured proxy hop count; never trust all forwarded headers.
+app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
 
 // CORS: restrict to configured frontend origin; credentials required for cookies
 const allowedOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
@@ -38,6 +41,22 @@ app.get('/health', (_req, res) => {
 app.use('/api/auth', authRoutes);
 app.use('/api/websites', authMiddleware, websiteRoutes);
 app.use('/api/monitor', authMiddleware, monitorRoutes);
+
+// Single-origin production hosting (decision 7): when the client has been
+// built (client/dist exists), Express serves the SPA on the same origin as
+// the API, so cookies are same-site and no CORS dance is needed. In dev the
+// Vite proxy handles /api instead and this block is skipped.
+const clientDist = path.join(__dirname, '..', 'client', 'dist');
+const hasClientBuild = fs.existsSync(path.join(clientDist, 'index.html'));
+if (hasClientBuild) {
+  app.use(express.static(clientDist));
+  // SPA fallback: non-API, non-health routes serve the app shell
+  // (client-side routing takes over from /). API 404s stay JSON above.
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path === '/health') return next();
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
+}
 
 // 404
 app.use((_req, res) => {

@@ -10,23 +10,26 @@ const USER_AGENT = 'UpWatch-Monitor/1.0 (+https://upwatch.example)';
  * Perform a single monitored-site check with SSRF pinned-IP protection.
  *
  * Flow (plan §8, clarification #1):
- *  1. Validate URL shape (scheme/port/host synthax) synchronously.
+ *  1. Validate URL shape (scheme/port) synchronously.
  *  2. Resolve hostname via DNS and validate EVERY returned address
  *     (private/reserved/loopback/link-local/metadata blocked).
  *  3. Pin the connection: open the socket to the validated IP, but send
  *     the original hostname in the Host header and use it for TLS SNI/cert
  *     verification. Never connect via a bare hostname + fetch(), so there
  *     is no rebinding window between validation and connection.
- *  4. Redirects: a 3xx is recorded as a successful reachability check
- *     (the site responded). Redirects are NOT followed — preventing a
- *     public URL from bouncing the monitor into a private address.
  *
- * Returns { ok: true, responseTime, statusCode } or
- *         { ok: false, error }.
+ * HTTP semantics (confirmed decision):
+ *  - 2xx and 3xx = UP (ok). Redirects are NEVER followed — a 3xx is
+ *    evidence the origin answered; following would invite redirect SSRF.
+ *  - 4xx and 5xx = failed check (ok:false, httpStatusCode stored).
+ *  - DNS / connection / TLS errors, timeouts, oversized responses =
+ *    failed check with httpStatusCode: null and the error message kept.
+ *
+ * Returns { ok, responseTime, httpStatusCode, error? }.
  */
 async function checkSite(rawUrl) {
   if (!isAllowedUrl(rawUrl)) {
-    return { ok: false, error: 'URL blocked by SSRF policy' };
+    return { ok: false, httpStatusCode: null, error: 'URL blocked by SSRF policy' };
   }
 
   const u = new URL(rawUrl);
@@ -38,7 +41,7 @@ async function checkSite(rawUrl) {
   // Resolve + validate all addresses BEFORE opening any connection.
   const resolved = await resolveAndValidate(hostname);
   if (!resolved || resolved.addresses.length === 0) {
-    return { ok: false, error: 'Address blocked or unresolvable' };
+    return { ok: false, httpStatusCode: null, error: 'Address blocked or unresolvable' };
   }
 
   // Pin: use the first validated IP for the socket; keep hostname for Host/TLS.
@@ -80,14 +83,20 @@ async function checkSite(rawUrl) {
           }
         });
         res.on('end', () => {
-          finish({
-            ok: true,
-            responseTime: Date.now() - start,
-            statusCode: res.statusCode,
-          });
+          const code = res.statusCode;
+          const responseTime = Date.now() - start;
+          if (code >= 200 && code < 400) {
+            finish({ ok: true, responseTime, httpStatusCode: code });
+          } else {
+            finish({
+              ok: false,
+              responseTime,
+              httpStatusCode: code,
+              error: `HTTP ${code}`,
+            });
+          }
         });
-        // Any HTTP response (including 4xx/5xx/3xx) means the site is reachable.
-        // Redirects are NOT followed (SSRF-safe).
+        // Redirects are NOT followed (SSRF-safe); 3xx counts as up above.
       }
     );
 
@@ -95,7 +104,7 @@ async function checkSite(rawUrl) {
       req.destroy(new Error('Request timed out'));
     });
     req.on('error', (err) => {
-      finish({ ok: false, error: err.message || 'Request failed' });
+      finish({ ok: false, httpStatusCode: null, error: err.message || 'Request failed' });
     });
     req.end();
   });
