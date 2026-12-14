@@ -352,22 +352,22 @@ Browser verification requires a running server, a reachable MongoDB instance, an
 ### Dashboard
 Monitor all registered websites, view current availability, uptime statistics, response times, and status distribution.
 
-![UpWatch Dashboard](docs/screenshots/dashboard.webp)
+![UpWatch Dashboard](dashboard.webp)
 
 ### Incident History
 Review outage incidents, when they started, whether they are resolved, and their duration.
 
-![UpWatch Incident History](docs/screenshots/incidents.webp)
+![UpWatch Incident History](incidents.webp)
 
 ### Website Details
 Inspect an individual website's uptime, average response time, latest HTTP status, and monitoring charts.
 
-![UpWatch Website Details](docs/screenshots/website-details.webp)
+![UpWatch Website Details](website-details.webp)
 
 ### Recent Monitoring Checks
 Review individual checks, including timestamps, UP/DOWN status, HTTP status codes, response times, and errors.
 
-![UpWatch Recent Checks](docs/screenshots/recent-checks.webp)
+![UpWatch Recent Checks](recent-checks.webp)
 
 ## Data models and monitoring
 
