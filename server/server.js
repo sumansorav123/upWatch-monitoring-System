@@ -6,6 +6,7 @@ const path = require('path');
 const fs = require('fs');
 
 const { connectDB } = require('./config/db');
+const { parseTrustProxy } = require('./config/trustProxy');
 const { authMiddleware, csrfMiddleware } = require('./middleware/authMiddleware');
 const ssrfMiddleware = require('./middleware/ssrfMiddleware');
 const authRoutes = require('./routes/auth');
@@ -16,8 +17,8 @@ const { startMonitorScheduler } = require('./utils/monitorJob');
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Trust proxy when behind a load balancer (platform hosting). Not used in local dev.
-app.set('trust proxy', process.env.NODE_ENV === 'production' ? true : false);
+// Only trust the explicitly configured proxy hop count; never trust all forwarded headers.
+app.set('trust proxy', parseTrustProxy(process.env.TRUST_PROXY));
 
 // CORS: restrict to configured frontend origin; credentials required for cookies
 const allowedOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';

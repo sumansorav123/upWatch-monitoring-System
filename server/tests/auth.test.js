@@ -15,11 +15,14 @@ beforeAll(async () => {
   mongoServer = await MongoMemoryServer.create();
   await mongoose.connect(mongoServer.getUri());
   app = require('../server');
-});
+}, 180000);
 
 afterAll(async () => {
-  await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  try {
+    if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
+  } finally {
+    if (mongoServer) await mongoServer.stop();
+  }
 });
 
 describe('auth', () => {

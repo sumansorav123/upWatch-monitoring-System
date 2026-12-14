@@ -13,24 +13,30 @@ let mongoServer;
 beforeAll(async () => {
   process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
   process.env.CSRF_SECRET = process.env.CSRF_SECRET || 'test-csrf';
+  process.env.TRUST_PROXY = 'false';
   mongoServer = await MongoMemoryServer.create();
   await mongoose.connect(mongoServer.getUri());
   app = require('../server');
-});
+}, 180000);
 
 afterAll(async () => {
-  await mongoose.disconnect();
-  if (mongoServer) await mongoServer.stop();
+  try {
+    if (mongoose.connection.readyState !== 0) await mongoose.disconnect();
+  } finally {
+    if (mongoServer) await mongoServer.stop();
+  }
 });
 
 describe('auth rate limiting', () => {
-  test('login attempts beyond the cap return 429 in the house error shape', async () => {
+  test('spoofed X-Forwarded-For values cannot bypass the IP limit when proxy trust is disabled', async () => {
+    expect(app.get('trust proxy')).toBe(false);
     let saw429 = false;
-    // 12 failing attempts: the first 10 pass through to the credential
-    // check (401), the rest must be throttled (429).
+    // Each request supplies a different forged address. Without a trusted
+    // proxy Express must continue to key the limiter by the socket address.
     for (let i = 0; i < 12; i++) {
       const res = await request(app)
         .post('/api/auth/login')
+        .set('X-Forwarded-For', `198.51.100.${i + 1}`)
         .send({ email: 'nobody@example.com', password: 'wrong-pass' });
       if (res.status === 429) {
         saw429 = true;
